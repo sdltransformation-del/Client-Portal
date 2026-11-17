@@ -20,7 +20,8 @@ interface ActivityEntry {
   id: string; client_id: string; type: string; day_number: number | null; content_id: string | null; content_title: string | null; created_at: string
 }
 
-type AdminTab = 'details' | 'evidence' | 'assignments' | 'activity' | 'progress' | 'case' | 'checkins' | 'workout'
+type AdminTab = 'details' | 'evidence' | 'assignments' | 'activity' | 'progress' | 'case' | 'checkins' | 'workout' | 'weekly'
+interface WeeklyCheckin { id: string; week_start: string; win: string | null; proof: string | null; movement: string | null; doubt: string | null; submitted_at: string }
 interface WorkoutPlan { id: string; name: string; description: string | null }
 interface WorkoutItem { id: string; name: string; sort_order: number; exercises: ExerciseItem[] }
 interface ExerciseItem { id: string; name: string; sets: string | null; reps: string | null; duration: string | null; notes: string | null; sort_order: number }
@@ -94,6 +95,9 @@ export default function AdminApp() {
   const [replyText, setReplyText] = useState('')
   const [replying, setReplying] = useState(false)
 
+  // Weekly check-ins
+  const [weeklyCheckins, setWeeklyCheckins] = useState<WeeklyCheckin[]>([])
+
   // Workout plan
   const [workoutPlan, setWorkoutPlan] = useState<WorkoutPlan | null>(null)
   const [adminWorkouts, setAdminWorkouts] = useState<WorkoutItem[]>([])
@@ -152,7 +156,7 @@ export default function AdminApp() {
   }
 
   async function selectClient(id: string) {
-    const [{ data: clientData }, { data: evData }, { data: assignData }, { data: actData }, { data: progressRows }, { data: evidenceItemsData }, { data: notesData }, { data: checkinsData }] = await Promise.all([
+    const [{ data: clientData }, { data: evData }, { data: assignData }, { data: actData }, { data: progressRows }, { data: evidenceItemsData }, { data: notesData }, { data: checkinsData }, { data: weeklyData }] = await Promise.all([
       supabase.from('clients').select('*').eq('id', id).limit(1),
       supabase.from('evidence').select('*').eq('client_id', id).order('created_at', { ascending: true }),
       supabase.from('assignments').select('*').eq('client_id', id).order('day_number', { ascending: true }),
@@ -160,7 +164,8 @@ export default function AdminApp() {
       supabase.from('daily_completions').select('day_number,content_done,assignment_done').eq('client_id', id).order('day_number', { ascending: true }),
       supabase.from('evidence_items').select('*').eq('client_id', id).order('sort_order', { ascending: true }),
       supabase.from('assignment_notes').select('day_number,note').eq('client_id', id).order('day_number', { ascending: true }),
-      supabase.from('checkin_messages').select('*').eq('client_id', id).order('created_at', { ascending: true })
+      supabase.from('checkin_messages').select('*').eq('client_id', id).order('created_at', { ascending: true }),
+      supabase.from('weekly_checkins').select('*').eq('client_id', id).order('week_start', { ascending: false })
     ])
     const c = clientData?.[0]; if (!c) return
     setCurrentClient(c)
@@ -175,6 +180,7 @@ export default function AdminApp() {
     setEvidenceItems((evidenceItemsData as EvidenceItem[]) || [])
     setAssignmentNotes(notesData || [])
     setCheckinMessages((checkinsData as CheckinMessage[]) || [])
+    setWeeklyCheckins((weeklyData as WeeklyCheckin[]) || [])
     setReplyText('')
     setNewForText(''); setNewAgainstText(''); setEditingCounter(null)
     setDirty(false); setEvInput(''); setAdminTab('details'); loadClients()
@@ -495,9 +501,9 @@ export default function AdminApp() {
 
               {/* Inner tabs */}
               <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'white', border: '1px solid var(--stone-200)', borderRadius: '12px', padding: '4px' }}>
-                {(['details', 'case', 'checkins', 'assignments', 'progress', 'activity', 'workout'] as AdminTab[]).map(t => (
+                {(['details', 'case', 'checkins', 'weekly', 'assignments', 'progress', 'activity', 'workout'] as AdminTab[]).map(t => (
                   <button key={t} onClick={() => setAdminTab(t)} style={{ flex: 1, fontFamily: 'inherit', fontSize: '0.73rem', fontWeight: 700, padding: '9px 6px', borderRadius: '9px', border: 'none', background: adminTab === t ? 'var(--blue)' : 'none', color: adminTab === t ? 'white' : 'var(--text-muted)', cursor: 'pointer', transition: 'all 0.2s', textTransform: 'capitalize' }}>
-                    {t === 'case' ? 'Evidence' : t === 'checkins' ? `Check-ins (${checkinMessages.filter(m => !m.from_admin).length})` : t === 'progress' ? 'Progress' : t === 'assignments' ? `Assign.` : t === 'activity' ? 'Activity' : t === 'workout' ? 'Workout' : 'Details'}
+                    {t === 'case' ? 'Evidence' : t === 'checkins' ? `Check-ins (${checkinMessages.filter(m => !m.from_admin).length})` : t === 'weekly' ? `Weekly (${weeklyCheckins.length})` : t === 'progress' ? 'Progress' : t === 'assignments' ? `Assign.` : t === 'activity' ? 'Activity' : t === 'workout' ? 'Workout' : 'Details'}
                   </button>
                 ))}
               </div>
@@ -970,6 +976,41 @@ export default function AdminApp() {
                       No workout plan yet. Generate one above or type a description.
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* ── WEEKLY TAB ── */}
+              {adminTab === 'weekly' && (
+                <div style={{ maxWidth: '680px' }}>
+                  {weeklyCheckins.length === 0 ? (
+                    <div style={{ background: 'white', border: '1px solid var(--stone-200)', borderRadius: '14px', padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                      No weekly check-ins submitted yet.
+                    </div>
+                  ) : weeklyCheckins.map(w => {
+                    const weekLabel = new Date(w.week_start + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+                    const qs = [
+                      { label: 'Win from this week', value: w.win },
+                      { label: 'More proof symptoms are mind-body', value: w.proof },
+                      { label: 'Movement with less fear', value: w.movement },
+                      { label: 'Biggest doubt', value: w.doubt },
+                    ]
+                    return (
+                      <div key={w.id} style={{ background: 'white', border: '1px solid var(--stone-200)', borderRadius: '16px', overflow: 'hidden', marginBottom: '16px' }}>
+                        <div style={{ background: 'var(--navy)', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'white' }}>Week of {weekLabel}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)' }}>{new Date(w.submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                        </div>
+                        <div style={{ padding: '4px 0' }}>
+                          {qs.map((q, i) => (
+                            <div key={i} style={{ padding: '14px 20px', borderBottom: i < qs.length - 1 ? '1px solid var(--stone-100)' : 'none' }}>
+                              <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '5px' }}>{q.label}</div>
+                              <div style={{ fontSize: '0.88rem', color: q.value ? 'var(--stone-900)' : 'var(--text-muted)', fontStyle: q.value ? 'normal' : 'italic', lineHeight: 1.7 }}>{q.value || 'No answer'}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
 
