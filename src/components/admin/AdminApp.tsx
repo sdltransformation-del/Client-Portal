@@ -943,7 +943,8 @@ export default function AdminApp() {
                       <button
                         onClick={async () => {
                           if (!newPlanName.trim() || !currentClient) return
-                          const { data } = await supabase.from('activity_plans').insert({ client_id: currentClient.id, name: newPlanName.trim() }).select('id,name,description').single()
+                          const { data, error } = await supabase.from('activity_plans').insert({ client_id: currentClient.id, name: newPlanName.trim() }).select('id,name,description').single()
+                          if (error) { showToast('Error: ' + error.message, 'error'); return }
                           if (data) { setWorkoutPlan(data); setAdminWorkouts([]); setNewPlanName('') }
                         }}
                         disabled={!newPlanName.trim()}
