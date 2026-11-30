@@ -33,7 +33,7 @@ interface OnboardingSubmission {
 }
 interface WorkoutPlan { id: string; name: string; description: string | null }
 interface WorkoutItem { id: string; name: string; sort_order: number; week_number: number; exercises: ExerciseItem[] }
-interface ExerciseItem { id: string; name: string; sets: string | null; reps: string | null; duration: string | null; notes: string | null; exercise_type: string | null; sort_order: number }
+interface ExerciseItem { id: string; name: string; sets: string | null; reps: string | null; duration: string | null; notes: string | null; exercise_type: string | null; sort_order: number; video_url: string | null }
 type DayCompletion = { day_number: number; content_done: boolean; assignment_done: boolean }
 
 function calcCurrentDay(c: { start_date: string | null; day_number: number | null }): number {
@@ -121,7 +121,7 @@ export default function AdminApp() {
   const [newWorkoutName, setNewWorkoutName] = useState('')
   const [addingWorkoutToWeek, setAddingWorkoutToWeek] = useState<number | null>(null)
   const [addingExerciseTo, setAddingExerciseTo] = useState<string | null>(null)
-  const [newEx, setNewEx] = useState({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '' })
+  const [newEx, setNewEx] = useState({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '', video_url: '' })
   const [copyingWorkout, setCopyingWorkout] = useState<{ id: string; targetWeek: string } | null>(null)
 
   // Modal
@@ -1055,8 +1055,11 @@ export default function AdminApp() {
                                               </div>
                                             )}
                                             <input value={newEx.notes} onChange={e => setNewEx(p => ({ ...p, notes: e.target.value }))} placeholder="Coaching notes (optional)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', width: '100%', boxSizing: 'border-box', marginBottom: '10px' }} />
+                                            {(newEx.type === 'weightlifting' || newEx.type === 'bodyweight') && (
+                                              <input value={newEx.video_url} onChange={e => setNewEx(p => ({ ...p, video_url: e.target.value }))} placeholder="YouTube URL (optional)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', width: '100%', boxSizing: 'border-box', marginBottom: '10px' }} />
+                                            )}
                                             <div style={{ display: 'flex', gap: '8px' }}>
-                                              <button onClick={async () => { if (!newEx.name.trim()) return; await supabase.from('activity_exercises').insert({ workout_id: w.id, name: newEx.name.trim(), exercise_type: newEx.type, sets: newEx.sets || null, reps: newEx.reps || null, duration: newEx.duration || null, notes: newEx.notes || null, sort_order: w.exercises.length }); setNewEx({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '' }); loadWorkoutPlan(currentClient!.id) }} style={{ fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, padding: '9px 16px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Add</button>
+                                              <button onClick={async () => { if (!newEx.name.trim()) return; await supabase.from('activity_exercises').insert({ workout_id: w.id, name: newEx.name.trim(), exercise_type: newEx.type, sets: newEx.sets || null, reps: newEx.reps || null, duration: newEx.duration || null, notes: newEx.notes || null, video_url: newEx.video_url || null, sort_order: w.exercises.length }); setNewEx({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '', video_url: '' }); loadWorkoutPlan(currentClient!.id) }} style={{ fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, padding: '9px 16px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Add</button>
                                               <button onClick={() => setAddingExerciseTo(null)} style={{ fontFamily: 'inherit', fontSize: '0.82rem', padding: '9px 14px', background: 'var(--stone-100)', color: 'var(--text-muted)', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Cancel</button>
                                             </div>
                                           </div>

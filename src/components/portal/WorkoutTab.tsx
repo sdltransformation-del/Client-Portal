@@ -13,7 +13,7 @@ interface Plan { id: string; name: string; description: string | null }
 interface Workout { id: string; name: string; sort_order: number; week_number: number; exercises: Exercise[] }
 interface Exercise {
   id: string; name: string; sets: string | null; reps: string | null
-  duration: string | null; notes: string | null; exercise_type: string | null; sort_order: number
+  duration: string | null; notes: string | null; exercise_type: string | null; sort_order: number; video_url: string | null
 }
 interface ExLog { exercise_id: string; weight: string | null; duration: string | null; notes: string | null }
 interface Session { id: string; workout_id: string; session_date: string; logged_at: string }
@@ -253,7 +253,7 @@ export default function WorkoutTab({ client }: Props) {
                     <input
                       value={logs[ex.id]?.notes || ''}
                       onChange={e => setLogs(prev => ({ ...prev, [ex.id]: { ...prev[ex.id], notes: e.target.value } }))}
-                      placeholder="How did it feel?"
+                      placeholder={type === 'activity' ? 'How did it feel?' : ''}
                       style={inputStyle}
                       onFocus={e => { e.currentTarget.style.borderColor = ORANGE }}
                       onBlur={e => { e.currentTarget.style.borderColor = '#e4e4e7' }}
@@ -261,6 +261,18 @@ export default function WorkoutTab({ client }: Props) {
                     {prev?.notes && <div style={{ fontSize: '0.72rem', color: '#a1a1aa', marginTop: '4px' }}>Last time: {prev.notes}</div>}
                   </div>
                 </div>
+                {ex.video_url && (type === 'weightlifting' || type === 'bodyweight') && (() => {
+                  const url = ex.video_url
+                  const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
+                  const videoId = match?.[1]
+                  return videoId ? (
+                    <div style={{ marginTop: '14px', borderRadius: '10px', overflow: 'hidden', aspectRatio: '16/9' }}>
+                      <iframe src={`https://www.youtube.com/embed/${videoId}`} style={{ width: '100%', height: '100%', border: 'none' }} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+                    </div>
+                  ) : (
+                    <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '10px', fontSize: '0.8rem', color: ORANGE }}>Watch video</a>
+                  )
+                })()}
               </div>
             )
           })}
