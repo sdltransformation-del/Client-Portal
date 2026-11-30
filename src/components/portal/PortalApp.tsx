@@ -74,9 +74,10 @@ export default function PortalApp({ client }: Props) {
       const start = new Date(y, m - 1, d)
       const today = new Date(); today.setHours(0, 0, 0, 0)
       const currentDay = Math.max(1, Math.floor((today.getTime() - start.getTime()) / 86400000) + 1)
+      // Only show for clients who started after this feature launched
+      if (new Date(client.start_date) < new Date('2026-11-30')) return
       if (currentDay >= 8) {
         const periodDay = 8 + Math.floor((currentDay - 8) / 14) * 14
-        // Only show overlay within first 3 days of a period window
         if (currentDay > periodDay + 2) return
         // Calculate actual calendar date range for this period
         const periodStart = new Date(start); periodStart.setDate(periodStart.getDate() + periodDay - 1)
