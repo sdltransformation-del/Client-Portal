@@ -31,9 +31,8 @@ export default function WeeklyCheckinOverlay({ client, periodDay, onDismiss }: P
     const hasAny = Object.values(answers).some(v => v.trim())
     if (!hasAny) return
     setSubmitting(true)
-    await supabase.from('weekly_checkins').upsert({
+    const { error } = await supabase.from('weekly_checkins').insert({
       client_id: client.id,
-      week_start: new Date().toISOString().slice(0, 10),
       period_day: periodDay,
       win: answers.win.trim() || null,
       proof: answers.proof.trim() || null,
@@ -42,6 +41,7 @@ export default function WeeklyCheckinOverlay({ client, periodDay, onDismiss }: P
       question_for_serge: answers.question_for_serge.trim() || null,
     })
     setSubmitting(false)
+    if (error) { alert('Error saving: ' + error.message); return }
     onDismiss()
   }
 

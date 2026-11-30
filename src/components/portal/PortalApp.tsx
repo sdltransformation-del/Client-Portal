@@ -81,7 +81,7 @@ export default function PortalApp({ client }: Props) {
         const periodEnd = new Date(periodStart); periodEnd.setDate(periodEnd.getDate() + 13)
         const periodStartStr = periodStart.toISOString().slice(0, 10)
         const periodEndStr = periodEnd.toISOString().slice(0, 10)
-        supabase.from('weekly_checkins').select('id').eq('client_id', client.id).gte('week_start', periodStartStr).lte('week_start', periodEndStr).limit(1).then(({ data }) => {
+        supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('period_day', periodDay).limit(1).then(({ data }) => {
           if (!data?.length) setWeeklyOverlayPeriod(periodDay)
         })
       }
