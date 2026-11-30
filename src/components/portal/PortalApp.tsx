@@ -76,7 +76,12 @@ export default function PortalApp({ client }: Props) {
       const currentDay = Math.max(1, Math.floor((today.getTime() - start.getTime()) / 86400000) + 1)
       if (currentDay >= 8) {
         const periodDay = 8 + Math.floor((currentDay - 8) / 14) * 14
-        supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('period_day', periodDay).limit(1).then(({ data }) => {
+        // Calculate actual calendar date range for this period
+        const periodStart = new Date(start); periodStart.setDate(periodStart.getDate() + periodDay - 1)
+        const periodEnd = new Date(periodStart); periodEnd.setDate(periodEnd.getDate() + 13)
+        const periodStartStr = periodStart.toISOString().slice(0, 10)
+        const periodEndStr = periodEnd.toISOString().slice(0, 10)
+        supabase.from('weekly_checkins').select('id').eq('client_id', client.id).gte('submitted_at', periodStartStr).lte('submitted_at', periodEndStr + 'T23:59:59').limit(1).then(({ data }) => {
           if (!data?.length) setWeeklyOverlayPeriod(periodDay)
         })
       }
