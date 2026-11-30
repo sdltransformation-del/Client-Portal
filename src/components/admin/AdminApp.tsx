@@ -122,6 +122,7 @@ export default function AdminApp() {
   const [addingWorkoutToWeek, setAddingWorkoutToWeek] = useState<number | null>(null)
   const [addingExerciseTo, setAddingExerciseTo] = useState<string | null>(null)
   const [newEx, setNewEx] = useState({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '' })
+  const [copyingWorkout, setCopyingWorkout] = useState<{ id: string; targetWeek: string } | null>(null)
 
   // Modal
   const [showModal, setShowModal] = useState(false)
@@ -980,9 +981,33 @@ export default function AdminApp() {
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '10px' }}>
                                     {weekWorkouts.map(w => (
                                       <div key={w.id} style={{ background: 'white', border: '1px solid rgba(27,79,216,0.08)', borderRadius: '14px', overflow: 'hidden' }}>
-                                        <div style={{ background: 'var(--stone-50)', padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--stone-100)' }}>
+                                        <div style={{ background: 'var(--stone-50)', padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--stone-100)', gap: '8px' }}>
                                           <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--stone-900)' }}>{w.name}</div>
-                                          <div style={{ display: 'flex', gap: '8px' }}>
+                                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                            {copyingWorkout?.id === w.id ? (
+                                              <>
+                                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Copy to week:</span>
+                                                <input
+                                                  type="number" min="1"
+                                                  value={copyingWorkout.targetWeek}
+                                                  onChange={e => setCopyingWorkout({ id: w.id, targetWeek: e.target.value })}
+                                                  style={{ fontFamily: 'inherit', fontSize: '0.82rem', border: '1px solid var(--stone-200)', borderRadius: '7px', padding: '5px 8px', outline: 'none', width: '60px', color: 'var(--stone-900)' }}
+                                                />
+                                                <button onClick={async () => {
+                                                  const targetWeek = parseInt(copyingWorkout.targetWeek)
+                                                  if (!targetWeek || !workoutPlan) return
+                                                  const { data: newW } = await supabase.from('activity_workouts').insert({ plan_id: workoutPlan.id, name: w.name, week_number: targetWeek, sort_order: adminWorkouts.length }).select('id').single()
+                                                  if (newW?.id && w.exercises.length) {
+                                                    await supabase.from('activity_exercises').insert(w.exercises.map((ex, i) => ({ workout_id: newW.id, name: ex.name, exercise_type: ex.exercise_type, sets: ex.sets, reps: ex.reps, duration: ex.duration, notes: ex.notes, sort_order: i })))
+                                                  }
+                                                  setCopyingWorkout(null)
+                                                  loadWorkoutPlan(currentClient!.id)
+                                                }} style={{ fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, padding: '6px 12px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '7px', cursor: 'pointer' }}>Copy</button>
+                                                <button onClick={() => setCopyingWorkout(null)} style={{ fontFamily: 'inherit', fontSize: '0.75rem', padding: '6px 10px', background: 'var(--stone-100)', color: 'var(--text-muted)', border: 'none', borderRadius: '7px', cursor: 'pointer' }}>Cancel</button>
+                                              </>
+                                            ) : (
+                                              <button onClick={() => setCopyingWorkout({ id: w.id, targetWeek: String(week + 1) })} style={{ fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, padding: '6px 10px', background: 'var(--stone-100)', color: 'var(--stone-900)', border: 'none', borderRadius: '7px', cursor: 'pointer' }}>Copy</button>
+                                            )}
                                             <button onClick={() => setAddingExerciseTo(addingExerciseTo === w.id ? null : w.id)} style={{ fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, padding: '6px 12px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '7px', cursor: 'pointer' }}>+ Add exercise</button>
                                             <button onClick={async () => { await supabase.from('activity_workouts').delete().eq('id', w.id); loadWorkoutPlan(currentClient!.id) }} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '7px', padding: '6px 10px', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit' }}>✕</button>
                                           </div>
