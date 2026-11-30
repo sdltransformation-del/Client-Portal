@@ -21,7 +21,7 @@ interface ActivityEntry {
 }
 
 type AdminTab = 'details' | 'evidence' | 'assignments' | 'activity' | 'progress' | 'case' | 'checkins' | 'workout' | 'weekly' | 'onboarding'
-interface WeeklyCheckin { id: string; week_start: string; win: string | null; proof: string | null; movement: string | null; doubt: string | null; submitted_at: string }
+interface WeeklyCheckin { id: string; week_start: string; period_day: number | null; win: string | null; proof: string | null; movement: string | null; doubt: string | null; question_for_serge: string | null; submitted_at: string }
 interface OnboardingSubmission {
   id: string; name: string; email: string; submitted_at: string
   main_symptoms: string | null; pain_movements: string | null; pain_moves_around: string | null; pain_free_periods: string | null
@@ -1013,11 +1013,12 @@ export default function AdminApp() {
                       { label: 'More proof symptoms are mind-body', value: w.proof },
                       { label: 'Movement with less fear', value: w.movement },
                       { label: 'Biggest doubt', value: w.doubt },
+                      { label: 'Question for Serge', value: w.question_for_serge },
                     ]
                     return (
                       <div key={w.id} style={{ background: 'white', border: '1px solid var(--stone-200)', borderRadius: '16px', overflow: 'hidden', marginBottom: '16px' }}>
                         <div style={{ background: 'var(--navy)', padding: '14px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'white' }}>Week of {weekLabel}</div>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'white' }}>{w.period_day ? `Day ${w.period_day} check-in` : `Week of ${weekLabel}`}</div>
                           <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)' }}>{new Date(w.submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
                         </div>
                         <div style={{ padding: '4px 0' }}>

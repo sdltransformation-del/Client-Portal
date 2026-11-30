@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import RemindersOverlay from './RemindersOverlay'
 import CheckInOverlay from './CheckInOverlay'
+import WeeklyCheckinOverlay from './WeeklyCheckinOverlay'
 import TodayTab from './TodayTab'
 import PathTab from './PathTab'
 import EvidenceTab from './EvidenceTab'
@@ -42,6 +43,7 @@ export default function PortalApp({ client }: Props) {
     return true
   })
   const [tab, setTab] = useState<Tab>('today')
+  const [weeklyOverlayPeriod, setWeeklyOverlayPeriod] = useState<number | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [showCheckinBanner, setShowCheckinBanner] = useState(() => {
     if (typeof window === 'undefined') return false
@@ -65,6 +67,19 @@ export default function PortalApp({ client }: Props) {
 
   useEffect(() => {
     supabase.from('activity_log').insert({ client_id: client.id, type: 'login' })
+    // Check if bi-weekly check-in is due
+    if (client.start_date) {
+      const [y, m, d] = client.start_date.slice(0, 10).split('-').map(Number)
+      const start = new Date(y, m - 1, d)
+      const today = new Date(); today.setHours(0, 0, 0, 0)
+      const currentDay = Math.max(1, Math.floor((today.getTime() - start.getTime()) / 86400000) + 1)
+      if (currentDay >= 8) {
+        const periodDay = 8 + Math.floor((currentDay - 8) / 14) * 14
+        supabase.from('weekly_checkins').select('id').eq('client_id', client.id).eq('period_day', periodDay).limit(1).then(({ data }) => {
+          if (!data?.length) setWeeklyOverlayPeriod(periodDay)
+        })
+      }
+    }
   }, [])
 
   async function signOut() {
@@ -104,6 +119,7 @@ export default function PortalApp({ client }: Props) {
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f4f4f5' }}>
       {!reminderDone && <RemindersOverlay onEnter={() => setReminderDone(true)} unlearnPainOnly={client.unlearn_pain_only ?? false} />}
       {reminderDone && showCheckIn && <CheckInOverlay onDismiss={() => setShowCheckIn(false)} />}
+      {reminderDone && !showCheckIn && weeklyOverlayPeriod && <WeeklyCheckinOverlay client={client} periodDay={weeklyOverlayPeriod} onDismiss={() => setWeeklyOverlayPeriod(null)} />}
 
       {/* Mobile overlay */}
       {sidebarOpen && (
