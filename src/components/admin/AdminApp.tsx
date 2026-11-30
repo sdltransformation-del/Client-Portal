@@ -20,8 +20,17 @@ interface ActivityEntry {
   id: string; client_id: string; type: string; day_number: number | null; content_id: string | null; content_title: string | null; created_at: string
 }
 
-type AdminTab = 'details' | 'evidence' | 'assignments' | 'activity' | 'progress' | 'case' | 'checkins' | 'workout' | 'weekly'
+type AdminTab = 'details' | 'evidence' | 'assignments' | 'activity' | 'progress' | 'case' | 'checkins' | 'workout' | 'weekly' | 'onboarding'
 interface WeeklyCheckin { id: string; week_start: string; win: string | null; proof: string | null; movement: string | null; doubt: string | null; submitted_at: string }
+interface OnboardingSubmission {
+  id: string; name: string; email: string; submitted_at: string
+  main_symptoms: string | null; pain_movements: string | null; pain_moves_around: string | null; pain_free_periods: string | null
+  treatments_tried: string | null; previous_diagnoses: string | null; pain_origin: string | null; current_medication: string | null
+  skepticism_level: number | null; skepticism_explain: string | null; belief_level: number | null; belief_explain: string | null
+  biggest_doubt: string | null; biggest_fear: string | null; excited_to_get_back: string | null; why_moved_forward: string | null
+  activity_goal: string | null; stress_level: number | null; stress_explain: string | null; mindbody_prior: string | null
+  personality_traits: string | null; recent_life_events: string | null; childhood_events: string | null
+}
 interface WorkoutPlan { id: string; name: string; description: string | null }
 interface WorkoutItem { id: string; name: string; sort_order: number; exercises: ExerciseItem[] }
 interface ExerciseItem { id: string; name: string; sets: string | null; reps: string | null; duration: string | null; notes: string | null; sort_order: number }
@@ -98,6 +107,9 @@ export default function AdminApp() {
   // Weekly check-ins
   const [weeklyCheckins, setWeeklyCheckins] = useState<WeeklyCheckin[]>([])
 
+  // Onboarding submission
+  const [onboardingData, setOnboardingData] = useState<OnboardingSubmission | null>(null)
+
   // Workout plan
   const [workoutPlan, setWorkoutPlan] = useState<WorkoutPlan | null>(null)
   const [adminWorkouts, setAdminWorkouts] = useState<WorkoutItem[]>([])
@@ -167,6 +179,14 @@ export default function AdminApp() {
       supabase.from('checkin_messages').select('*').eq('client_id', id).order('created_at', { ascending: true }),
       supabase.from('weekly_checkins').select('*').eq('client_id', id).order('week_start', { ascending: false })
     ])
+    // Load onboarding submission by email after client data resolves
+    const clientEmail = clientData?.[0]?.email
+    if (clientEmail) {
+      const { data: obData } = await supabase.from('onboarding_submissions').select('*').eq('email', clientEmail.toLowerCase()).limit(1)
+      setOnboardingData(obData?.[0] || null)
+    } else {
+      setOnboardingData(null)
+    }
     const c = clientData?.[0]; if (!c) return
     setCurrentClient(c)
     setEditName(c.name); setEditEmail(c.email); setEditDate(c.start_date || ''); setEditDay(c.day_number || 1); setEditNotes(c.notes || ''); setEditExerciseMode(c.exercise_mode === 'both' || !c.exercise_mode ? 'somatic_only' : c.exercise_mode); setEditUnlearnPainOnly(c.unlearn_pain_only ?? false)
@@ -501,9 +521,9 @@ export default function AdminApp() {
 
               {/* Inner tabs */}
               <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'white', border: '1px solid var(--stone-200)', borderRadius: '12px', padding: '4px' }}>
-                {(['details', 'case', 'checkins', 'weekly', 'assignments', 'progress', 'activity', 'workout'] as AdminTab[]).map(t => (
+                {(['details', 'onboarding', 'case', 'checkins', 'weekly', 'assignments', 'progress', 'activity', 'workout'] as AdminTab[]).map(t => (
                   <button key={t} onClick={() => setAdminTab(t)} style={{ flex: 1, fontFamily: 'inherit', fontSize: '0.73rem', fontWeight: 700, padding: '9px 6px', borderRadius: '9px', border: 'none', background: adminTab === t ? 'var(--blue)' : 'none', color: adminTab === t ? 'white' : 'var(--text-muted)', cursor: 'pointer', transition: 'all 0.2s', textTransform: 'capitalize' }}>
-                    {t === 'case' ? 'Evidence' : t === 'checkins' ? `Check-ins (${checkinMessages.filter(m => !m.from_admin).length})` : t === 'weekly' ? `Weekly (${weeklyCheckins.length})` : t === 'progress' ? 'Progress' : t === 'assignments' ? `Assign.` : t === 'activity' ? 'Activity' : t === 'workout' ? 'Workout' : 'Details'}
+                    {t === 'case' ? 'Evidence' : t === 'checkins' ? `Check-ins (${checkinMessages.filter(m => !m.from_admin).length})` : t === 'weekly' ? `Weekly (${weeklyCheckins.length})` : t === 'progress' ? 'Progress' : t === 'assignments' ? `Assign.` : t === 'activity' ? 'Activity' : t === 'workout' ? 'Workout' : t === 'onboarding' ? `Intake${onboardingData ? ' ✓' : ''}` : 'Details'}
                   </button>
                 ))}
               </div>
@@ -1011,6 +1031,93 @@ export default function AdminApp() {
                       </div>
                     )
                   })}
+                </div>
+              )}
+
+              {/* ── ONBOARDING TAB ── */}
+              {adminTab === 'onboarding' && (
+                <div style={{ maxWidth: '720px' }}>
+                  {!onboardingData ? (
+                    <div style={{ background: 'white', border: '1px solid var(--stone-200)', borderRadius: '14px', padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                      No intake form submitted yet for this client.
+                    </div>
+                  ) : (() => {
+                    const ob = onboardingData
+                    const scoreBox = (val: number | null) => val == null ? null : (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '36px', height: '36px', borderRadius: '8px', background: '#f97316', color: 'white', fontSize: '1rem', fontWeight: 800, flexShrink: 0 }}>{val}</span>
+                    )
+                    const sections = [
+                      {
+                        title: 'About their symptoms',
+                        items: [
+                          { label: 'Main symptoms & duration', value: ob.main_symptoms },
+                          { label: 'Positions / movements that cause most pain', value: ob.pain_movements },
+                          { label: 'Does the pain move around?', value: ob.pain_moves_around },
+                          { label: 'Periods where symptoms were better or gone', value: ob.pain_free_periods },
+                        ]
+                      },
+                      {
+                        title: 'Their history',
+                        items: [
+                          { label: 'Everything tried + short-term relief', value: ob.treatments_tried },
+                          { label: 'Previous diagnoses', value: ob.previous_diagnoses },
+                          { label: 'What started it (their theory)', value: ob.pain_origin },
+                          { label: 'Current medication or treatment', value: ob.current_medication },
+                        ]
+                      },
+                      {
+                        title: 'Mindset & motivation',
+                        items: [
+                          { label: 'Skepticism level', value: ob.skepticism_explain, score: ob.skepticism_level },
+                          { label: 'Belief level (nervous system)', value: ob.belief_explain, score: ob.belief_level },
+                          { label: 'Biggest doubt about this process', value: ob.biggest_doubt },
+                          { label: 'Biggest fear around condition', value: ob.biggest_fear },
+                          { label: 'Most excited to get back', value: ob.excited_to_get_back },
+                          { label: 'Why they moved forward / what about Serge', value: ob.why_moved_forward },
+                          { label: 'Activity goal when pain free', value: ob.activity_goal },
+                          { label: 'Current stress level', value: ob.stress_explain, score: ob.stress_level },
+                          { label: 'Mind-body prior knowledge', value: ob.mindbody_prior },
+                        ]
+                      },
+                      {
+                        title: 'About them as a person',
+                        items: [
+                          { label: 'Personality — worrier / people-pleaser / pressure', value: ob.personality_traits },
+                          { label: 'Significant stressful events (past few years)', value: ob.recent_life_events },
+                          { label: 'Significant events in childhood', value: ob.childhood_events },
+                        ]
+                      },
+                    ]
+                    return (
+                      <div>
+                        <div style={{ background: 'var(--navy)', borderRadius: '14px', padding: '16px 20px', marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div>
+                            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'white' }}>{ob.name}</div>
+                            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>{ob.email}</div>
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.35)' }}>Submitted {new Date(ob.submitted_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
+                        </div>
+                        {sections.map((sec, si) => (
+                          <div key={si} style={{ background: 'white', border: '1px solid var(--stone-200)', borderRadius: '14px', overflow: 'hidden', marginBottom: '16px' }}>
+                            <div style={{ background: '#f4f4f5', padding: '12px 20px', borderBottom: '1px solid var(--stone-200)' }}>
+                              <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{sec.title}</div>
+                            </div>
+                            {sec.items.map((item, ii) => (
+                              <div key={ii} style={{ padding: '14px 20px', borderBottom: ii < sec.items.length - 1 ? '1px solid var(--stone-100)' : 'none' }}>
+                                <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '6px' }}>{item.label}</div>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                                  {('score' in item) && scoreBox((item as { score: number | null }).score)}
+                                  <div style={{ fontSize: '0.88rem', color: item.value ? 'var(--stone-900)' : 'var(--text-muted)', fontStyle: item.value ? 'normal' : 'italic', lineHeight: 1.7 }}>
+                                    {item.value || 'No answer'}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </div>
               )}
 
