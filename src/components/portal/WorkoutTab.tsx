@@ -10,7 +10,7 @@ interface Props {
 }
 
 interface Plan { id: string; name: string; description: string | null }
-interface Workout { id: string; name: string; sort_order: number; exercises: Exercise[] }
+interface Workout { id: string; name: string; sort_order: number; week_number: number; exercises: Exercise[] }
 interface Exercise {
   id: string; name: string; sets: string | null; reps: string | null
   duration: string | null; notes: string | null; exercise_type: string | null; sort_order: number
@@ -294,29 +294,44 @@ export default function WorkoutTab({ client }: Props) {
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {workouts.map(w => (
-          <button
-            key={w.id}
-            onClick={() => selectWorkout(w)}
-            style={{ fontFamily: 'inherit', background: 'white', border: '1.5px solid #e4e4e7', borderRadius: '16px', padding: '20px 24px', cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', transition: 'border-color 0.15s, box-shadow 0.15s' }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = ORANGE; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(249,115,22,0.1)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = '#e4e4e7'; e.currentTarget.style.boxShadow = 'none' }}
-          >
-            <div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: DARK, marginBottom: '6px' }}>{w.name}</div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {w.exercises.map(e => (
-                  <span key={e.id} style={{ fontSize: '0.72rem', color: '#71717a', background: '#f4f4f5', padding: '3px 10px', borderRadius: '100px' }}>{e.name}</span>
-                ))}
-              </div>
-            </div>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#f4f4f5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </div>
-          </button>
-        ))}
-      </div>
+      {(() => {
+        const maxWeek = workouts.length ? Math.max(...workouts.map(w => w.week_number || 1)) : 0
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+            {Array.from({ length: maxWeek }, (_, i) => i + 1).map(week => {
+              const weekWorkouts = workouts.filter(w => (w.week_number || 1) === week)
+              return (
+                <div key={week}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: ORANGE, marginBottom: '12px' }}>Week {week}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {weekWorkouts.map(w => (
+                      <button
+                        key={w.id}
+                        onClick={() => selectWorkout(w)}
+                        style={{ fontFamily: 'inherit', background: 'white', border: '1.5px solid #e4e4e7', borderRadius: '16px', padding: '18px 22px', cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', transition: 'border-color 0.15s, box-shadow 0.15s' }}
+                        onMouseEnter={e => { e.currentTarget.style.borderColor = ORANGE; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(249,115,22,0.1)' }}
+                        onMouseLeave={e => { e.currentTarget.style.borderColor = '#e4e4e7'; e.currentTarget.style.boxShadow = 'none' }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '1rem', fontWeight: 700, color: DARK, marginBottom: '6px' }}>{w.name}</div>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            {w.exercises.map(e => (
+                              <span key={e.id} style={{ fontSize: '0.72rem', color: '#71717a', background: '#f4f4f5', padding: '3px 10px', borderRadius: '100px' }}>{e.name}</span>
+                            ))}
+                          </div>
+                        </div>
+                        <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#f4f4f5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })()}
     </div>
   )
 }

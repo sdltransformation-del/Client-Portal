@@ -32,7 +32,7 @@ interface OnboardingSubmission {
   personality_traits: string | null; recent_life_events: string | null; childhood_events: string | null
 }
 interface WorkoutPlan { id: string; name: string; description: string | null }
-interface WorkoutItem { id: string; name: string; sort_order: number; exercises: ExerciseItem[] }
+interface WorkoutItem { id: string; name: string; sort_order: number; week_number: number; exercises: ExerciseItem[] }
 interface ExerciseItem { id: string; name: string; sets: string | null; reps: string | null; duration: string | null; notes: string | null; exercise_type: string | null; sort_order: number }
 type DayCompletion = { day_number: number; content_done: boolean; assignment_done: boolean }
 
@@ -119,7 +119,7 @@ export default function AdminApp() {
   // Manual plan builder
   const [newPlanName, setNewPlanName] = useState('')
   const [newWorkoutName, setNewWorkoutName] = useState('')
-  const [addingWorkout, setAddingWorkout] = useState(false)
+  const [addingWorkoutToWeek, setAddingWorkoutToWeek] = useState<number | null>(null)
   const [addingExerciseTo, setAddingExerciseTo] = useState<string | null>(null)
   const [newEx, setNewEx] = useState({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '' })
 
@@ -966,101 +966,105 @@ export default function AdminApp() {
                         </button>
                       </div>
 
-                      {/* Workouts */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '16px' }}>
-                        {adminWorkouts.map(w => (
-                          <div key={w.id} style={{ background: 'white', border: '1px solid rgba(27,79,216,0.08)', borderRadius: '14px', overflow: 'hidden' }}>
-                            <div style={{ background: 'var(--stone-50)', padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--stone-100)' }}>
-                              <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--stone-900)' }}>{w.name}</div>
-                              <button onClick={() => setAddingExerciseTo(addingExerciseTo === w.id ? null : w.id)} style={{ fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, padding: '6px 12px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '7px', cursor: 'pointer' }}>+ Add exercise</button>
-                            </div>
-
-                            {/* Exercise list */}
-                            {w.exercises.length > 0 && (
-                              <div>
-                                {w.exercises.map((ex, i) => {
-                                  const type = ex.exercise_type || 'weightlifting'
-                                  return (
-                                    <div key={ex.id} style={{ padding: '10px 18px', borderBottom: i < w.exercises.length - 1 ? '1px solid var(--stone-50)' : 'none', display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '12px', alignItems: 'center' }}>
-                                      <div>
-                                        <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--stone-900)' }}>{ex.name}</div>
-                                        {ex.notes && <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>{ex.notes}</div>}
+                      {/* Workouts grouped by week */}
+                      {(() => {
+                        const maxWeek = adminWorkouts.length ? Math.max(...adminWorkouts.map(w => w.week_number || 1)) : 0
+                        const weeks = Array.from({ length: maxWeek }, (_, i) => i + 1)
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginBottom: '16px' }}>
+                            {weeks.map(week => {
+                              const weekWorkouts = adminWorkouts.filter(w => (w.week_number || 1) === week)
+                              return (
+                                <div key={week}>
+                                  <div style={{ fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--blue)', marginBottom: '10px' }}>Week {week}</div>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '10px' }}>
+                                    {weekWorkouts.map(w => (
+                                      <div key={w.id} style={{ background: 'white', border: '1px solid rgba(27,79,216,0.08)', borderRadius: '14px', overflow: 'hidden' }}>
+                                        <div style={{ background: 'var(--stone-50)', padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--stone-100)' }}>
+                                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--stone-900)' }}>{w.name}</div>
+                                          <div style={{ display: 'flex', gap: '8px' }}>
+                                            <button onClick={() => setAddingExerciseTo(addingExerciseTo === w.id ? null : w.id)} style={{ fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, padding: '6px 12px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '7px', cursor: 'pointer' }}>+ Add exercise</button>
+                                            <button onClick={async () => { await supabase.from('activity_workouts').delete().eq('id', w.id); loadWorkoutPlan(currentClient!.id) }} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '7px', padding: '6px 10px', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit' }}>✕</button>
+                                          </div>
+                                        </div>
+                                        {w.exercises.length > 0 && (
+                                          <div>
+                                            {w.exercises.map((ex, i) => {
+                                              const type = ex.exercise_type || 'weightlifting'
+                                              return (
+                                                <div key={ex.id} style={{ padding: '10px 18px', borderBottom: i < w.exercises.length - 1 ? '1px solid var(--stone-50)' : 'none', display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '12px', alignItems: 'center' }}>
+                                                  <div>
+                                                    <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--stone-900)' }}>{ex.name}</div>
+                                                    {ex.notes && <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>{ex.notes}</div>}
+                                                  </div>
+                                                  <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 8px', borderRadius: '100px', background: type === 'weightlifting' ? '#eff6ff' : type === 'activity' ? '#f0fdf4' : '#f4f4f5', color: type === 'weightlifting' ? '#1d4ed8' : type === 'activity' ? '#16a34a' : '#71717a' }}>
+                                                    {type === 'weightlifting' ? 'Weights' : type === 'activity' ? 'Activity' : 'BW'}
+                                                  </span>
+                                                  {type === 'activity' ? (
+                                                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{ex.duration || '—'}</span>
+                                                  ) : (
+                                                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{ex.sets || '?'}×{ex.reps || '?'}</span>
+                                                  )}
+                                                  <button onClick={async () => { await supabase.from('activity_exercises').delete().eq('id', ex.id); loadWorkoutPlan(currentClient!.id) }} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit' }}>✕</button>
+                                                </div>
+                                              )
+                                            })}
+                                          </div>
+                                        )}
+                                        {addingExerciseTo === w.id && (
+                                          <div style={{ padding: '16px 18px', background: '#fafafa', borderTop: '1px solid var(--stone-100)' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: '10px', marginBottom: '10px' }}>
+                                              <input value={newEx.name} onChange={e => setNewEx(p => ({ ...p, name: e.target.value }))} placeholder="Exercise name" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)' }} />
+                                              <select value={newEx.type} onChange={e => setNewEx(p => ({ ...p, type: e.target.value }))} style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', background: 'white' }}>
+                                                <option value="weightlifting">Weightlifting</option>
+                                                <option value="bodyweight">Bodyweight</option>
+                                                <option value="activity">Activity</option>
+                                              </select>
+                                            </div>
+                                            {newEx.type === 'activity' ? (
+                                              <input value={newEx.duration} onChange={e => setNewEx(p => ({ ...p, duration: e.target.value }))} placeholder="Duration (e.g. 30 min)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', width: '100%', boxSizing: 'border-box', marginBottom: '10px' }} />
+                                            ) : (
+                                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
+                                                <input value={newEx.sets} onChange={e => setNewEx(p => ({ ...p, sets: e.target.value }))} placeholder="Sets (e.g. 4)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)' }} />
+                                                <input value={newEx.reps} onChange={e => setNewEx(p => ({ ...p, reps: e.target.value }))} placeholder="Reps (e.g. 10)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)' }} />
+                                              </div>
+                                            )}
+                                            <input value={newEx.notes} onChange={e => setNewEx(p => ({ ...p, notes: e.target.value }))} placeholder="Coaching notes (optional)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', width: '100%', boxSizing: 'border-box', marginBottom: '10px' }} />
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                              <button onClick={async () => { if (!newEx.name.trim()) return; await supabase.from('activity_exercises').insert({ workout_id: w.id, name: newEx.name.trim(), exercise_type: newEx.type, sets: newEx.sets || null, reps: newEx.reps || null, duration: newEx.duration || null, notes: newEx.notes || null, sort_order: w.exercises.length }); setNewEx({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '' }); loadWorkoutPlan(currentClient!.id) }} style={{ fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, padding: '9px 16px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Add</button>
+                                              <button onClick={() => setAddingExerciseTo(null)} style={{ fontFamily: 'inherit', fontSize: '0.82rem', padding: '9px 14px', background: 'var(--stone-100)', color: 'var(--text-muted)', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Cancel</button>
+                                            </div>
+                                          </div>
+                                        )}
                                       </div>
-                                      <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 8px', borderRadius: '100px', background: type === 'weightlifting' ? '#eff6ff' : type === 'activity' ? '#f0fdf4' : '#f4f4f5', color: type === 'weightlifting' ? '#1d4ed8' : type === 'activity' ? '#16a34a' : '#71717a' }}>
-                                        {type === 'weightlifting' ? 'Weights' : type === 'activity' ? 'Activity' : 'BW'}
-                                      </span>
-                                      {type === 'activity' ? (
-                                        <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{ex.duration || '—'}</span>
-                                      ) : (
-                                        <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{ex.sets || '?'}×{ex.reps || '?'}</span>
-                                      )}
-                                      <button onClick={async () => { await supabase.from('activity_exercises').delete().eq('id', ex.id); loadWorkoutPlan(currentClient!.id) }} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '6px', padding: '4px 8px', cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700, fontFamily: 'inherit' }}>✕</button>
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                            )}
-
-                            {/* Add exercise form */}
-                            {addingExerciseTo === w.id && (
-                              <div style={{ padding: '16px 18px', background: '#fafafa', borderTop: '1px solid var(--stone-100)' }}>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: '10px', marginBottom: '10px' }}>
-                                  <input value={newEx.name} onChange={e => setNewEx(p => ({ ...p, name: e.target.value }))} placeholder="Exercise name" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)' }} />
-                                  <select value={newEx.type} onChange={e => setNewEx(p => ({ ...p, type: e.target.value }))} style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', background: 'white' }}>
-                                    <option value="weightlifting">Weightlifting</option>
-                                    <option value="bodyweight">Bodyweight</option>
-                                    <option value="activity">Activity</option>
-                                  </select>
-                                </div>
-                                {newEx.type === 'activity' ? (
-                                  <input value={newEx.duration} onChange={e => setNewEx(p => ({ ...p, duration: e.target.value }))} placeholder="Duration (e.g. 30 min)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', width: '100%', boxSizing: 'border-box', marginBottom: '10px' }} />
-                                ) : (
-                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                                    <input value={newEx.sets} onChange={e => setNewEx(p => ({ ...p, sets: e.target.value }))} placeholder="Sets (e.g. 4)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)' }} />
-                                    <input value={newEx.reps} onChange={e => setNewEx(p => ({ ...p, reps: e.target.value }))} placeholder="Reps (e.g. 10)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)' }} />
+                                    ))}
                                   </div>
-                                )}
-                                <input value={newEx.notes} onChange={e => setNewEx(p => ({ ...p, notes: e.target.value }))} placeholder="Coaching notes (optional)" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', width: '100%', boxSizing: 'border-box', marginBottom: '10px' }} />
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                  <button
-                                    onClick={async () => {
-                                      if (!newEx.name.trim()) return
-                                      await supabase.from('activity_exercises').insert({ workout_id: w.id, name: newEx.name.trim(), exercise_type: newEx.type, sets: newEx.sets || null, reps: newEx.reps || null, duration: newEx.duration || null, notes: newEx.notes || null, sort_order: w.exercises.length })
-                                      setNewEx({ name: '', type: 'weightlifting', sets: '', reps: '', duration: '', notes: '' })
-                                      loadWorkoutPlan(currentClient!.id)
-                                    }}
-                                    style={{ fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, padding: '9px 16px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
-                                  >
-                                    Add
-                                  </button>
-                                  <button onClick={() => setAddingExerciseTo(null)} style={{ fontFamily: 'inherit', fontSize: '0.82rem', padding: '9px 14px', background: 'var(--stone-100)', color: 'var(--text-muted)', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Cancel</button>
+                                  {/* Add workout to this week */}
+                                  {addingWorkoutToWeek === week ? (
+                                    <div style={{ background: 'white', border: '1px solid rgba(27,79,216,0.08)', borderRadius: '10px', padding: '12px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                      <input value={newWorkoutName} onChange={e => setNewWorkoutName(e.target.value)} placeholder="Workout name, e.g. Upper A" style={{ fontFamily: 'inherit', fontSize: '0.84rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '8px 12px', outline: 'none', color: 'var(--stone-900)', flex: 1 }} />
+                                      <button onClick={async () => { if (!newWorkoutName.trim() || !workoutPlan) return; await supabase.from('activity_workouts').insert({ plan_id: workoutPlan.id, name: newWorkoutName.trim(), week_number: week, sort_order: adminWorkouts.length }); setNewWorkoutName(''); setAddingWorkoutToWeek(null); loadWorkoutPlan(currentClient!.id) }} style={{ fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, padding: '8px 14px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Add</button>
+                                      <button onClick={() => setAddingWorkoutToWeek(null)} style={{ fontFamily: 'inherit', fontSize: '0.82rem', padding: '8px 12px', background: 'var(--stone-100)', color: 'var(--text-muted)', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Cancel</button>
+                                    </div>
+                                  ) : (
+                                    <button onClick={() => { setAddingWorkoutToWeek(week); setNewWorkoutName('') }} style={{ fontFamily: 'inherit', fontSize: '0.8rem', fontWeight: 700, padding: '9px 16px', background: 'white', color: 'var(--blue)', border: '1.5px dashed rgba(27,79,216,0.25)', borderRadius: '10px', cursor: 'pointer', width: '100%' }}>+ Add workout to Week {week}</button>
+                                  )}
                                 </div>
-                              </div>
-                            )}
+                              )
+                            })}
+                            {/* Add new week */}
+                            <button
+                              onClick={async () => {
+                                if (!workoutPlan) return
+                                const nextWeek = maxWeek + 1
+                                await supabase.from('activity_workouts').insert({ plan_id: workoutPlan.id, name: `Workout A`, week_number: nextWeek, sort_order: adminWorkouts.length })
+                                loadWorkoutPlan(currentClient!.id)
+                              }}
+                              style={{ fontFamily: 'inherit', fontSize: '0.84rem', fontWeight: 700, padding: '12px 20px', background: 'white', color: 'var(--stone-900)', border: '1.5px dashed var(--stone-200)', borderRadius: '12px', cursor: 'pointer', width: '100%' }}
+                            >+ Add Week {maxWeek + 1}</button>
                           </div>
-                        ))}
-                      </div>
-
-                      {/* Add workout */}
-                      {addingWorkout ? (
-                        <div style={{ background: 'white', border: '1px solid rgba(27,79,216,0.08)', borderRadius: '12px', padding: '16px', display: 'flex', gap: '10px', alignItems: 'center' }}>
-                          <input value={newWorkoutName} onChange={e => setNewWorkoutName(e.target.value)} placeholder="Workout name, e.g. Upper A" style={{ fontFamily: 'inherit', fontSize: '0.86rem', border: '1px solid var(--stone-200)', borderRadius: '8px', padding: '9px 12px', outline: 'none', color: 'var(--stone-900)', flex: 1 }} />
-                          <button
-                            onClick={async () => {
-                              if (!newWorkoutName.trim() || !workoutPlan) return
-                              await supabase.from('activity_workouts').insert({ plan_id: workoutPlan.id, name: newWorkoutName.trim(), sort_order: adminWorkouts.length })
-                              setNewWorkoutName(''); setAddingWorkout(false)
-                              loadWorkoutPlan(currentClient!.id)
-                            }}
-                            style={{ fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 700, padding: '9px 16px', background: 'var(--blue)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer' }}
-                          >Add</button>
-                          <button onClick={() => setAddingWorkout(false)} style={{ fontFamily: 'inherit', fontSize: '0.82rem', padding: '9px 14px', background: 'var(--stone-100)', color: 'var(--text-muted)', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>Cancel</button>
-                        </div>
-                      ) : (
-                        <button onClick={() => setAddingWorkout(true)} style={{ fontFamily: 'inherit', fontSize: '0.84rem', fontWeight: 700, padding: '12px 20px', background: 'white', color: 'var(--blue)', border: '1.5px dashed rgba(27,79,216,0.3)', borderRadius: '12px', cursor: 'pointer', width: '100%' }}>
-                          + Add workout
-                        </button>
-                      )}
+                        )
+                      })()}
                     </div>
                   )}
                 </div>
