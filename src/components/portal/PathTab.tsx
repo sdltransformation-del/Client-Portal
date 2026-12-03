@@ -26,10 +26,12 @@ function getCurrentDay(startDate: string | null): number {
 export default function PathTab({ client }: Props) {
   const supabase = createClient()
   const currentDay = getCurrentDay(client.start_date)
+  const isNewClient = client.start_date ? new Date(client.start_date) >= new Date('2026-12-03') : false
   const [completions, setCompletions] = useState<Record<number, { content_done: boolean }>>({})
   const [notes, setNotes] = useState<Record<number, string>>({})
   const [selected, setSelected] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
+  const [marking, setMarking] = useState(false)
   const [videoModal, setVideoModal] = useState<{ ytId: string; title: string; startSec: number } | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -52,8 +54,10 @@ export default function PathTab({ client }: Props) {
       })
   }, [])
 
-  function isUnlocked(_day: number): boolean {
-    return true
+  function isUnlocked(day: number): boolean {
+    if (!isNewClient) return true
+    if (day === 1) return true
+    return completions[day - 1]?.content_done === true
   }
 
   function nodeStatus(day: number): 'done' | 'current' | 'locked' {
@@ -280,6 +284,32 @@ export default function PathTab({ client }: Props) {
                 style={{ width: '100%', minHeight: '90px', fontFamily: 'inherit', fontSize: '0.88rem', color: DARK, border: '1.5px solid #e4e4e7', borderRadius: '10px', padding: '12px 14px', resize: 'vertical', outline: 'none', lineHeight: 1.6, background: '#fafafa' }}
               />
               {saving && <div style={{ fontSize: '0.72rem', color: '#a1a1aa', marginTop: '5px' }}>Saving...</div>}
+            </div>
+
+            {/* Mark complete */}
+            <div style={{ borderTop: '1px solid #f4f4f5', paddingTop: '20px', marginTop: '4px' }}>
+              {completions[selected]?.content_done ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '10px', padding: '10px 18px', fontSize: '0.86rem', fontWeight: 700, color: '#16a34a' }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round"><path d="M20 6L9 17l-5-5"/></svg>
+                  Assignment completed
+                </div>
+              ) : (
+                <button
+                  onClick={async () => {
+                    setMarking(true)
+                    await supabase.from('daily_completions').upsert(
+                      { client_id: client.id, day_number: selected, content_done: true },
+                      { onConflict: 'client_id,day_number' }
+                    )
+                    setCompletions(prev => ({ ...prev, [selected]: { content_done: true } }))
+                    setMarking(false)
+                  }}
+                  disabled={marking}
+                  style={{ fontFamily: 'inherit', fontSize: '0.88rem', fontWeight: 700, padding: '12px 22px', background: ORANGE, color: 'white', border: 'none', borderRadius: '10px', cursor: marking ? 'not-allowed' : 'pointer', opacity: marking ? 0.7 : 1 }}
+                >
+                  {marking ? 'Saving...' : 'I completed this assignment'}
+                </button>
+              )}
             </div>
           </div>
         </div>
